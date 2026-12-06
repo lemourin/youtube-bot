@@ -51,7 +51,7 @@ def _create_yt_dlp_process(
     print("[ ] yt-dlp", *args)
     return subprocess.Popen(
         args=args,
-        stdout=asyncio.subprocess.PIPE,
+        stdout=subprocess.PIPE,
         bufsize=1024 * 1024,
     )
 

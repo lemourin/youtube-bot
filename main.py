@@ -109,7 +109,7 @@ async def main() -> None:
         for path in os.scandir(TMP_FILE_PATH):
             os.remove(path)
     else:
-        os.mkdir(TMP_FILE_PATH)
+        os.makedirs(TMP_FILE_PATH)
 
     async with bot, aiohttp.ClientSession() as http_session:
         with ThreadPoolExecutor(max_workers=32) as executor:

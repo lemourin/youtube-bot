@@ -9,8 +9,6 @@ from .audio_util import AudioTrack, BufferedAudioSource, YTDLQueuedStreamAudio
 from .discord_util import add_to_embed
 from .util import PlaybackOptions
 
-AUDIO_PACKET_SIZE = 3840
-
 
 def update_playback_options(
     queue: YTDLQueuedStreamAudio, options: PlaybackOptions
