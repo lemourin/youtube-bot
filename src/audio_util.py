@@ -34,6 +34,7 @@ def _create_yt_dlp_process(
     print(f"[ ] YTDLBuffer creating process for {url}")
     args = [
         "yt-dlp",
+        "--no-playlist",
         "-x",
         "--cookies",
         "cookie.txt",

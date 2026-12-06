@@ -408,6 +408,7 @@ def _yt_dlp_fetch(
     with subprocess.Popen(
         args=[
             "yt-dlp",
+            "--no-playlist",
             "--cookies",
             "cookie.txt",
             "-f",
