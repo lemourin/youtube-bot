@@ -297,22 +297,28 @@ class DiscordCog(discord.ext.commands.Cog):
             m1.description = m1.description or m2.description
             return m1
 
-        message_content = await create_message_content()
-        if message_content is None:
-            message_content = MessageContent(title=url, url=url)
-        if message_content.footer is None:
-            message_content.footer = urlparse(url).hostname
-
         track = AudioTrack(
             url=url,
-            title=message_content.title,
+            title=url,
             track_id=track_id,
             playback_options=options,
             can_edit_message=False,
             user_data=interaction,
         )
 
-        await state.enqueue(voice_client, track)
+        enqueue_task = asyncio.create_task(state.enqueue(voice_client, track))
+        try:
+            message_content = await create_message_content()
+        except Exception as e:  # noqa: BLE001
+            print(f"[!] metadata fetch failed for {url}: {e}")
+            message_content = None
+        await enqueue_task
+
+        if message_content is None:
+            message_content = MessageContent(title=url, url=url)
+        if message_content.footer is None:
+            message_content.footer = urlparse(url).hostname
+        track.title = message_content.title
 
         embed, attachments = await self.__create_embed(
             message_content,
