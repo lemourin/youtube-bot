@@ -448,7 +448,7 @@ def _yt_dlp_fetch(
                 for stream in video["streams"]:
                     if input_filename_v is None and stream["codec_type"] == "video":
                         input_filename_v = path.path
-                        input_codec_v = stream["codec_tag_string"]
+                        input_codec_v = stream["codec_name"]
                         input_bitrate_v = (
                             int(stream["bit_rate"])
                             if "bit_rate" in stream
@@ -528,6 +528,7 @@ def _remux_video(
     input: list[str],
     output_filepath: str,
     bitrate_a: int,
+    video_codec: str,
     audio_codec: str,
     graph: str | None,
 ):
@@ -543,6 +544,9 @@ def _remux_video(
             "-y",
             "-c:v",
             "copy",
+        ]
+        + (["-tag:v", "hvc1"] if video_codec == "hevc" else [])
+        + [
             "-c:a",
             audio_codec,
             "-b:a",
@@ -572,10 +576,7 @@ def _needs_video_transcode(
 ):
     if (input_bitrate_v + input_bitrate_a) * duration_seconds > 8 * filesize_limit:
         return True
-    for c in _supported_codecs():
-        if vcodec.startswith(c):
-            return False
-    return True
+    return vcodec not in {"h264", "hevc", "vp9"}
 
 
 def _convert_video(
@@ -652,13 +653,14 @@ def _convert_video(
             )
             return output_filepath
         else:
-            format = "webm" if input_codec_v.startswith("vp09") else "mp4"
+            format = "webm" if input_codec_v == "vp9" else "mp4"
             output_filepath = _output_filepath(format)
             _remux_video(
                 format=format,
                 input=[input_v] + ([input_a] if input_a else []),
                 output_filepath=output_filepath,
                 bitrate_a=bitrate_a,
+                video_codec=input_codec_v,
                 audio_codec=(
                     storage_options.attachment.webm_codec_a
                     if format == "webm"
