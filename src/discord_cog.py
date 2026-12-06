@@ -367,33 +367,38 @@ class DiscordCog(discord.ext.commands.Cog):
             )
             return
 
-        response = await asyncio.to_thread(
-            self.youtube_client.search()
-            .list(part="snippet", maxResults=10, type=["video"], q=query)
-            .execute
-        )
-
-        details = await asyncio.to_thread(
-            self.youtube_client.videos()
-            .list(
-                part="snippet, contentDetails",
-                id=",".join(
-                    [
-                        e["id"]["videoId"]
-                        for e in response["items"]
-                        if "videoId" in e["id"]
-                    ]
-                ),
+        await interaction.response.defer()
+        try:
+            response = await asyncio.to_thread(
+                self.youtube_client.search()
+                .list(part="snippet", maxResults=10, type=["video"], q=query)
+                .execute
             )
-            .execute
-        )
 
-        entries: list[SearchEntry] = []
-        for entry in details["items"]:
-            if len(entries) >= 10:
-                break
-            if entry["kind"] == "youtube#video":
-                entries.append(yt_item_to_search_item(entry))
+            details = await asyncio.to_thread(
+                self.youtube_client.videos()
+                .list(
+                    part="snippet, contentDetails",
+                    id=",".join(
+                        [
+                            e["id"]["videoId"]
+                            for e in response["items"]
+                            if "videoId" in e["id"]
+                        ]
+                    ),
+                )
+                .execute
+            )
+
+            entries: list[SearchEntry] = []
+            for entry in details["items"]:
+                if len(entries) >= 10:
+                    break
+                if entry["kind"] == "youtube#video":
+                    entries.append(yt_item_to_search_item(entry))
+        except Exception:
+            await self.__reply_deferred(interaction, "Search failed.")
+            raise
         await self.__search_result_select(interaction, entries, options)
 
     async def _jf_query(self, query: str) -> list[dict]:
@@ -461,9 +466,16 @@ class DiscordCog(discord.ext.commands.Cog):
             )
             return
 
+        await interaction.response.defer()
+        try:
+            items = await self._jf_query(query)
+        except Exception:
+            await self.__reply_deferred(interaction, "Search failed.")
+            raise
+
         client = self.jellyfin_client.client.jellyfin
         entries: list[SearchEntry] = []
-        for entry in await self._jf_query(query):
+        for entry in items:
             if len(entries) >= 10:
                 break
             artist_name = entry["Artists"][0] if entry["Artists"] else "Unknown Artist"
@@ -717,6 +729,13 @@ class DiscordCog(discord.ext.commands.Cog):
             message_content, options, image=message_content.artwork_url
         )
 
+    @staticmethod
+    async def __reply_deferred(
+        interaction: discord.Interaction, content: str, delete_after: float = 5
+    ) -> None:
+        message = await interaction.edit_original_response(content=content)
+        await message.delete(delay=delete_after)
+
     async def __search_result_select(
         self,
         interaction: discord.Interaction,
@@ -724,9 +743,7 @@ class DiscordCog(discord.ext.commands.Cog):
         options: PlaybackOptions,
     ) -> None:
         if not entries:
-            await interaction.response.send_message(
-                "No results.", ephemeral=True, delete_after=5
-            )
+            await self.__reply_deferred(interaction, "No results.")
             return
 
         def option_label(index: int, entry: SearchEntry) -> str:
@@ -836,8 +853,8 @@ class DiscordCog(discord.ext.commands.Cog):
             )
         )
 
-        await interaction.response.send_message(
-            f"```{message}```",
+        await interaction.edit_original_response(
+            content=f"```{message}```",
             view=view,
         )
 
@@ -912,10 +929,9 @@ class DiscordCog(discord.ext.commands.Cog):
         print("[ ] skip")
         await self.__ensure_playing(interaction)
         assert interaction.guild
+        await interaction.response.defer(ephemeral=True, thinking=True)
         await self.state[interaction.guild.id].skip()
-        await interaction.response.send_message(
-            "Skipped.", ephemeral=True, delete_after=5
-        )
+        await self.__reply_deferred(interaction, "Skipped.")
 
     @discord.app_commands.describe(
         nightcore_factor=PlaybackOptions.NIGHTCORE_FACTOR_DOC,
