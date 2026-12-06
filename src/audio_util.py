@@ -436,10 +436,8 @@ class BufferedAudioSource:
         self.access_sem = threading.Lock()
         self.chunk_sem = threading.Semaphore(value=0)
         self.cv = threading.Condition(self.access_sem)
-        self.future = self.executor.submit(self.__fetcher_task)
         self.min_playback_id = -1
-        with self.chunk_sem:
-            pass
+        self.future = self.executor.submit(self.__fetcher_task)
 
     def drain(self, playback_id: int) -> None:
         with self.access_sem:
